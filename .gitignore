@@ -1,0 +1,18 @@
+# Sensitive local notes / API keys (NEVER commit)
+SnapLex可用API接入.md
+*API*Key*.md
+*api_key*
+.env
+.env.*
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# OS & local shortcuts
+.DS_Store
+Thumbs.db
+desktop.ini
+*.lnk
+*.log

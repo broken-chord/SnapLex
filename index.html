@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#F5F5F7" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="SnapLex" />
+  <title>SnapLex · 实景英语图鉴</title>
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./assets/icon.svg" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Hidden file inputs: camera capture & gallery picker -->
+  <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden />
+  <input id="galleryInput" type="file" accept="image/*" hidden />
+  <input id="backupImportInput" type="file" accept="application/json,.json" hidden />
+
+  <div class="app-shell">
+    <!-- Frosted Glass Apple Top Bar -->
+    <header class="top-bar">
+      <div class="brand">
+        <img src="./assets/icon.svg" alt="SnapLex" class="brand-logo" />
+        <div class="brand-text">
+          <h1>SnapLex</h1>
+          <span class="brand-sub">实景英语图鉴</span>
+        </div>
+      </div>
+
+      <!-- Top Prominent Page Switcher (Always accessible without scrolling) -->
+      <div class="top-pager" id="topPager" aria-label="图鉴翻页">
+        <button id="btnPrevPageInline" class="top-pager-btn" aria-label="上一页" title="上一页 (←)">
+          <span class="arrow">‹</span><span class="pager-txt"> 上一页</span>
+        </button>
+        <span id="pageIndicator" class="page-indicator">1 / 2</span>
+        <button id="btnNextPageInline" class="top-pager-btn" aria-label="下一页" title="下一页 (→)">
+          <span class="pager-txt">下一页 </span><span class="arrow">›</span>
+        </button>
+      </div>
+
+      <div class="top-actions">
+        <button id="btnNewSnapTop" class="btn btn-primary" title="拍照或上传照片生成新一页图鉴">
+          <span class="label">+ 拍实景 / 传图</span>
+        </button>
+        <button id="btnToc" class="btn btn-ghost" title="目录与生词本">
+          <span class="icon">📖</span>
+          <span class="label">图鉴目录</span>
+          <span id="badgePageCount" class="pill-badge">0</span>
+        </button>
+        <button id="btnRandomPage" class="btn btn-ghost" title="随机抽一页复习">
+          <span class="icon">🎲</span>
+          <span class="label hide-sm">随机复习</span>
+        </button>
+        <button id="btnSettings" class="btn btn-ghost" title="模型与偏好设置">
+          <span class="icon">⚙️</span>
+          <span class="label hide-sm">设置</span>
+          <span id="apiStatusDot" class="status-dot" title="当前模型连接状态"></span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Stage: Airy Pure-White Open Book -->
+    <main class="desk-stage" id="deskStage">
+      <button id="btnPrevPageOuter" class="page-nav-edge page-nav-prev" aria-label="上一页" title="上一页 (←)">
+        <span>‹</span>
+      </button>
+
+      <div class="book-frame" id="bookFrame">
+        <div class="book-spread" id="bookSpread">
+          <!-- Subtle Center Spine Crease -->
+          <div class="book-spine-gutter" aria-hidden="true"></div>
+
+          <!-- LEFT PAGE: Clean Photo Canvas with Apple Photos Markup Typography -->
+          <section class="book-page book-page-left" id="leftPage">
+            <div class="page-header-strip">
+              <span class="plate-label" id="plateNumber">PAGE 01</span>
+              <div class="canvas-quick-toggles">
+                <button id="btnToggleZh" class="chip-toggle active" title="显示或隐藏中文释义">中文</button>
+                <button id="btnToggleGuides" class="chip-toggle" title="显示或隐藏定位点与引线">标点</button>
+                <button id="btnToggleQuiz" class="chip-toggle" title="隐藏英文单词，点击自测揭晓">遮词测</button>
+                <button id="btnToggleTagStyle" class="chip-toggle active" title="切换智能配色 / 纯白字 / 纯黑字 / 毛玻璃">智能配色</button>
+              </div>
+            </div>
+
+            <div class="photo-stage-wrap" id="photoStageWrap">
+              <div class="photo-stage" id="photoStage">
+                <img id="stageImage" class="stage-image" alt="实景照片" draggable="false" />
+                <svg id="leaderLayer" class="leader-layer" preserveAspectRatio="none"></svg>
+                <div id="pinsLayer" class="pins-layer"></div>
+                <div id="tagsLayer" class="tags-layer"></div>
+                <div id="addPinHint" class="add-pin-hint hidden">
+                  点击照片上的任意物体位置，手动添加一个词条 · <button id="btnCancelAddPin" class="link-btn">取消</button>
+                </div>
+              </div>
+
+              <div id="emptyStage" class="empty-stage hidden">
+                <div class="empty-illustration">📷</div>
+                <h3>开始你的第一页实景图鉴</h3>
+                <p>拍一张眼前的桌面、咖啡馆、街角或商店，自动在照片上标注地道英文表达与音标。</p>
+                <button id="btnEmptyUpload" class="btn btn-primary">+ 拍第一张实景图</button>
+              </div>
+            </div>
+
+            <div class="canvas-toolbar">
+              <div class="toolbar-group">
+                <button id="btnAutoLayout" class="tool-btn" title="自动微调避免文字互相遮挡">✨ 整理位置</button>
+                <button id="btnAddPin" class="tool-btn" title="在照片上点击手动补充一个词条">＋ 补标</button>
+                <button id="btnReanalyze" class="tool-btn" title="用当前视觉模型重新识别这张照片">🔄 重识</button>
+              </div>
+              <div class="toolbar-group">
+                <button id="btnExportImage" class="tool-btn tool-btn-accent" title="导出高清标注成品图，支持下载或手机长按存相册">
+                  保存成品图
+                </button>
+              </div>
+            </div>
+
+            <div class="page-footer-num left-num">
+              <span id="leftPageFooterHint">轻点文字听发音 · 拖动微调位置 · 双击编辑</span>
+            </div>
+          </section>
+
+          <!-- RIGHT PAGE: Clean Vocabulary & Phonetics Panel -->
+          <section class="book-page book-page-right" id="rightPage">
+            <div class="scene-meta-header">
+              <div class="scene-title-row">
+                <div class="scene-title-block">
+                  <div class="scene-tag-row">
+                    <span id="sceneTagBadge" class="scene-tag-badge">Café</span>
+                    <span id="sceneDateText" class="scene-date-text">2026.11.27</span>
+                    <span id="accentPill" class="accent-pill">US 美式</span>
+                  </div>
+                  <h2 id="sceneTitle" class="scene-title" title="点击可编辑场景标题">Morning Café Desk · 晨间咖啡桌</h2>
+                </div>
+                <div class="scene-header-actions">
+                  <button id="btnPlayAll" class="icon-btn" title="顺序朗读本页全部词汇">🔊</button>
+                  <button id="btnEditTitle" class="icon-btn" title="编辑标题与分类">✏️</button>
+                  <button id="btnDeletePage" class="icon-btn danger" title="删除这一页">🗑️</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="vocab-list-scroll" id="vocabList"></div>
+          </section>
+        </div>
+      </div>
+
+      <button id="btnNextPageOuter" class="page-nav-edge page-nav-next" aria-label="下一页" title="下一页 (→)">
+        <span>›</span>
+      </button>
+    </main>
+
+    <!-- Mobile Sticky Frosted Bottom Bar -->
+    <nav class="mobile-bottom-bar" aria-label="移动端快捷操作">
+      <button id="btnMobilePrev" class="mob-btn" aria-label="上一页">
+        <span>‹</span>
+        <small>上页</small>
+      </button>
+      <button id="btnMobileCamera" class="mob-btn mob-btn-primary">
+        <span>📷</span>
+        <small>拍实景</small>
+      </button>
+      <button id="btnMobileGallery" class="mob-btn">
+        <span>🖼️</span>
+        <small>选照片</small>
+      </button>
+      <button id="btnMobileExport" class="mob-btn">
+        <span>⬇️</span>
+        <small>存成品图</small>
+      </button>
+      <button id="btnMobileNext" class="mob-btn" aria-label="下一页">
+        <span>›</span>
+        <small>下页</small>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL 1: Upload / Snap Photo -->
+  <div id="uploadModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="uploadModalTitle">
+    <div class="modal-card modal-upload">
+      <div class="modal-header">
+        <h3 id="uploadModalTitle">新增一页实景图鉴</h3>
+        <button class="modal-close" data-close="uploadModal" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="dropZone" class="drop-zone">
+          <div class="drop-zone-icon">📷</div>
+          <p class="drop-zone-title">拍照、选图或直接把照片拖到这里</p>
+          <p class="drop-zone-sub">支持 JPG / PNG / WebP / HEIC · 也可直接 Ctrl+V 粘贴截图</p>
+          <div class="drop-zone-btns">
+            <button id="btnChooseCamera" class="btn btn-primary">📷 立即拍照</button>
+            <button id="btnChooseGallery" class="btn btn-secondary">🖼️ 从相册选择</button>
+          </div>
+        </div>
+
+        <div class="upload-options-grid">
+          <div class="field-group">
+            <label>标注词条数量</label>
+            <div class="segmented" id="uploadDensityGroup">
+              <button type="button" data-density="5">精简 (5)</button>
+              <button type="button" data-density="8" class="active">标准 (8)</button>
+              <button type="button" data-density="12">详细 (12)</button>
+            </div>
+          </div>
+          <div class="field-group">
+            <label>音标口音</label>
+            <div class="segmented" id="uploadAccentGroup">
+              <button type="button" data-accent="us" class="active">US 美式</button>
+              <button type="button" data-accent="uk">UK 英式</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="noKeyUploadNotice" class="info-banner hidden">
+          <div>
+            <strong>先花 1 分钟领取免费 API Key，即可真正识别你照片里的物品</strong>
+            <p>目前未填写视觉模型 Key。支持 <strong>Google Gemini 免费版</strong> 或国内直连免费的 <strong>智谱 glm-4v-flash</strong>，选图后会自动引导填写并立刻识别。</p>
+          </div>
+          <div class="banner-actions">
+            <button id="btnGoSettingsFromUpload" class="btn btn-sm btn-primary">去免费配置</button>
+          </div>
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="chkAutoExportAfterUpload" />
+          <span><strong>直出存图模式</strong>：识别完成后自动弹出高清成品图（方便手机直接长按保存到相册）</span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Analyzing Progress Overlay -->
+  <div id="loadingModal" class="modal-backdrop hidden" role="status" aria-live="polite">
+    <div class="modal-card modal-loading">
+      <div class="loading-book-anim">
+        <div class="spinner-ring"></div>
+      </div>
+      <h3 id="loadingTitle">正在识别你照片里的物品…</h3>
+      <p id="loadingSubtitle">定位画面物体、生成地道英文表达与音标</p>
+      <div class="loading-preview-wrap">
+        <img id="loadingThumb" alt="上传预览" />
+      </div>
+      <button id="btnCancelAnalysis" class="btn btn-ghost btn-sm">取消</button>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Export / Save Annotated Image -->
+  <div id="exportModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle">
+    <div class="modal-card modal-export">
+      <div class="modal-header">
+        <h3 id="exportModalTitle">高清实景标注成品图</h3>
+        <button class="modal-close" data-close="exportModal" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="export-options-bar">
+          <label class="mini-check">
+            <input type="checkbox" id="expIncludeZh" checked />
+            <span>含中文释义</span>
+          </label>
+          <label class="mini-check">
+            <input type="checkbox" id="expIncludeCaption" checked />
+            <span>顶部场景标题</span>
+          </label>
+          <label class="mini-check">
+            <input type="checkbox" id="expIncludeGuides" />
+            <span>显示定位点</span>
+          </label>
+          <label class="mini-check">
+            <span>字体风格：</span>
+            <select id="expTagStyleSelect" class="mini-select">
+              <option value="auto">智能配色（按局部色调自动适配）</option>
+              <option value="plain-light">纯白字（iPhone 相册风）</option>
+              <option value="plain-dark">纯黑字（浅色背景用）</option>
+              <option value="glass">轻毛玻璃标签</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="export-preview-frame">
+          <img id="exportPreviewImg" alt="带标注的成品图" />
+        </div>
+        <p class="mobile-save-tip">📱 <strong>手机端</strong>：可直接<strong>长按上方图片</strong> →「保存到相册」；电脑端点击下方按钮下载高清 PNG。</p>
+
+        <div class="export-actions">
+          <button id="btnDownloadPng" class="btn btn-primary">下载高清 PNG</button>
+          <button id="btnShareNative" class="btn btn-secondary hidden">系统分享 / 存相册</button>
+          <button class="btn btn-ghost" data-close="exportModal">返回画布微调</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: Table of Contents & Starred Vocab -->
+  <div id="tocModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tocModalTitle">
+    <div class="modal-card modal-toc">
+      <div class="modal-header">
+        <h3 id="tocModalTitle">我的实景英语图鉴</h3>
+        <button class="modal-close" data-close="tocModal" aria-label="关闭">✕</button>
+      </div>
+      <div class="toc-tabs">
+        <button class="toc-tab active" data-tab="pages">全部图鉴页 (<span id="tocPageCount">0</span>)</button>
+        <button class="toc-tab" data-tab="starred">★ 生词收藏本 (<span id="tocStarCount">0</span>)</button>
+      </div>
+      <div class="toc-search-bar">
+        <input id="tocSearchInput" type="search" placeholder="搜索英文单词、中文、或场景名称…" />
+        <select id="tocTagFilter" aria-label="按场景筛选">
+          <option value="all">全部场景</option>
+        </select>
+      </div>
+      <div class="modal-body toc-body">
+        <div id="tocPagesPanel" class="toc-pages-grid"></div>
+        <div id="tocStarredPanel" class="toc-starred-list hidden"></div>
+      </div>
+      <div class="modal-footer toc-footer">
+        <span class="muted-note">所有图鉴保存在本机浏览器，支持跨设备备份迁移</span>
+        <div class="footer-btns">
+          <button id="btnExportBackup" class="btn btn-sm btn-ghost">导出备份</button>
+          <button id="btnImportBackup" class="btn btn-sm btn-ghost">导入备份</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: Settings & Free Vision API Guide -->
+  <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="modal-card modal-settings">
+      <div class="modal-header">
+        <h3 id="settingsModalTitle">视觉模型与图鉴设置</h3>
+        <button class="modal-close" data-close="settingsModal" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="pendingPhotoNotice" class="info-banner hidden" style="margin-top:0; margin-bottom:14px;">
+          <div>
+            <strong>📷 你的照片已准备好，就差一步免费配置！</strong>
+            <p>填入下方任意免费平台的 API Key，点保存后立即自动识别你刚上传的这张真实照片。</p>
+          </div>
+        </div>
+        <div class="settings-section">
+          <h4>1. 选择免费视觉模型平台</h4>
+          <div class="preset-grid" id="providerPresetGrid">
+            <button type="button" class="preset-card" data-provider="zhipu">
+              <span class="preset-badge free">国内直连 · 免费</span>
+              <strong>智谱清言 BigModel</strong>
+              <small>glm-4v-flash</small>
+            </button>
+            <button type="button" class="preset-card" data-provider="siliconflow">
+              <span class="preset-badge free">国内直连 · 免费</span>
+              <strong>硅基流动 SiliconFlow</strong>
+              <small>Qwen2.5-VL-7B</small>
+            </button>
+            <button type="button" class="preset-card" data-provider="gemini">
+              <span class="preset-badge best">坐标最准 · 免费额度</span>
+              <strong>Google Gemini</strong>
+              <small>自动适配最新免费 Flash</small>
+            </button>
+            <button type="button" class="preset-card" data-provider="openrouter">
+              <span class="preset-badge free">多模型 · 免费</span>
+              <strong>OpenRouter</strong>
+              <small>免费视觉模型</small>
+            </button>
+            <button type="button" class="preset-card" data-provider="custom">
+              <span class="preset-badge">自定义</span>
+              <strong>OpenAI 兼容接口</strong>
+              <small>豆包 / 百炼 / 任意代理</small>
+            </button>
+          </div>
+
+          <div id="providerGuideBox" class="guide-box"></div>
+
+          <div class="form-row">
+            <label for="inputApiKey">API Key <span class="muted-inline">（仅保存在你的本机浏览器，不上传第三方）</span></label>
+            <div class="input-with-btn">
+              <input id="inputApiKey" type="password" placeholder="粘贴你的免费 API Key…" autocomplete="off" />
+              <button type="button" id="btnToggleKeyVis" class="btn btn-sm btn-ghost">显示</button>
+              <button type="button" id="btnTestKey" class="btn btn-sm btn-secondary">测试连接</button>
+            </div>
+            <div id="testKeyResult" class="test-result-box hidden"></div>
+          </div>
+
+          <div class="form-row-2col">
+            <div class="form-row">
+              <label for="inputModel">模型名称</label>
+              <input id="inputModel" type="text" placeholder="gemini-flash-lite-latest" />
+            </div>
+            <div class="form-row">
+              <label for="inputBaseUrl">接口地址（Endpoint）</label>
+              <input id="inputBaseUrl" type="url" placeholder="https://..." />
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <h4>2. 默认学习与出图偏好</h4>
+          <div class="form-row-2col">
+            <div class="form-row">
+              <label for="selectDefaultAccent">默认音标与朗读口音</label>
+              <select id="selectDefaultAccent">
+                <option value="us">US 美式音标 &amp; 美式发音</option>
+                <option value="uk">UK 英式音标 &amp; 英式发音</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label for="selectDefaultDensity">默认每图识别词条数</label>
+              <select id="selectDefaultDensity">
+                <option value="5">精简（约 5 个核心表达）</option>
+                <option value="8">标准（约 8 个实用表达）</option>
+                <option value="12">详细（约 12 个丰富表达）</option>
+              </select>
+            </div>
+          </div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="chkSettingAutoExport" />
+            <span>默认开启「直出存图模式」（拍照识别完自动弹出成品图）</span>
+          </label>
+        </div>
+
+        <div class="settings-section">
+          <h4>3. 数据管理与同步</h4>
+          <div class="data-actions-row">
+            <button type="button" id="btnSettingsExportBackup" class="btn btn-ghost btn-sm">导出全部图鉴备份</button>
+            <button type="button" id="btnSettingsImportBackup" class="btn btn-ghost btn-sm">导入备份恢复</button>
+            <button type="button" id="btnResetDemos" class="btn btn-ghost btn-sm">恢复示范图鉴页</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close="settingsModal">取消</button>
+        <button type="button" id="btnSaveSettings" class="btn btn-primary">保存设置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 6: Edit / Add Single Label -->
+  <div id="labelModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="labelModalTitle">
+    <div class="modal-card modal-small">
+      <div class="modal-header">
+        <h3 id="labelModalTitle">编辑词条标注</h3>
+        <button class="modal-close" data-close="labelModal" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <label for="editLabelEn">英文单词 / 词组</label>
+          <input id="editLabelEn" type="text" placeholder="e.g. iced latte" />
+        </div>
+        <div class="form-row">
+          <label for="editLabelIpa">国际音标（IPA）</label>
+          <input id="editLabelIpa" type="text" placeholder="e.g. /aɪst ˈlɑːteɪ/" />
+        </div>
+        <div class="form-row">
+          <label for="editLabelZh">简短中文释义</label>
+          <input id="editLabelZh" type="text" placeholder="e.g. 冰拿铁" />
+        </div>
+      </div>
+      <div class="modal-footer space-between">
+        <button type="button" id="btnDeleteLabelInModal" class="btn btn-danger-ghost btn-sm">删除词条</button>
+        <div class="footer-btns">
+          <button type="button" class="btn btn-ghost btn-sm" data-close="labelModal">取消</button>
+          <button type="button" id="btnSaveLabelModal" class="btn btn-primary btn-sm">确定</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 7: Edit Scene Title & Tag -->
+  <div id="titleModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="titleModalTitle">
+    <div class="modal-card modal-small">
+      <div class="modal-header">
+        <h3 id="titleModalTitle">编辑本页标题</h3>
+        <button class="modal-close" data-close="titleModal" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <label for="editSceneTitleInput">场景标题</label>
+          <input id="editSceneTitleInput" type="text" placeholder="snack shop 零食店" />
+        </div>
+        <div class="form-row">
+          <label for="editSceneTagInput">场景标签</label>
+          <input id="editSceneTagInput" type="text" placeholder="Shop / Café / Classroom / Desk / Street" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost btn-sm" data-close="titleModal">取消</button>
+        <button type="button" id="btnSaveTitleModal" class="btn btn-primary btn-sm">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

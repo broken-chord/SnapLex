@@ -1,0 +1,18 @@
+{
+  "name": "SnapLex · 实景英语图鉴",
+  "short_name": "SnapLex",
+  "description": "拍照即可在原图上直接标注地道英文单词、词组、国际音标与中文的 Apple 极简翻页实景英语图鉴",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F5F5F7",
+  "theme_color": "#F5F5F7",
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
